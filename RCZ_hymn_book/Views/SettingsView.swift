@@ -31,8 +31,10 @@ struct SettingsView: View {
                         Button {
                             settings.adjustFontSize(by: -2)
                         } label: {
-                            Label("Smaller", systemImage: "textformat.size.smaller")
+                            Label("Smaller Text", systemImage: "textformat.size.smaller")
                                 .labelStyle(.iconOnly)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(.rect)
                         }
                         .disabled(settings.fontSize <= UserSettings.fontSizeRange.lowerBound)
 
@@ -45,8 +47,10 @@ struct SettingsView: View {
                         Button {
                             settings.adjustFontSize(by: 2)
                         } label: {
-                            Label("Larger", systemImage: "textformat.size.larger")
+                            Label("Larger Text", systemImage: "textformat.size.larger")
                                 .labelStyle(.iconOnly)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(.rect)
                         }
                         .disabled(settings.fontSize >= UserSettings.fontSizeRange.upperBound)
                     }
@@ -84,6 +88,21 @@ struct SettingsView: View {
 
                 if showsAbout {
                     Section("About") {
+                        VStack(spacing: 10) {
+                            Image("RCZLogo")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 120, height: 120)
+                                .clipShape(.circle)
+                                .accessibilityLabel("Reformed Church in Zimbabwe logo")
+                            Text("Reformed Church in Zimbabwe")
+                                .font(.headline)
+                            Text("Kuda kwenyu ngakuitwe")
+                                .font(.subheadline.italic())
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
                         LabeledContent("Version", value: Self.appVersion)
                         ForEach(HymnBook.allCases) { book in
                             LabeledContent(book.title, value: "\(library.hymns(in: book).count)")

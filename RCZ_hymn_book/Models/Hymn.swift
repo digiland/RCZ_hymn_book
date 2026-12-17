@@ -65,7 +65,7 @@ struct Hymn: Identifiable, Hashable, Sendable {
     let subtitle: String?
     let verses: [Verse]
 
-    /// Folded title, number and lyrics used for searching.
+    /// Folded title, reference and lyrics used for searching.
     let searchText: String
     let foldedTitle: String
 
@@ -146,6 +146,7 @@ struct Hymn: Identifiable, Hashable, Sendable {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
             .replacingOccurrences(of: "\\.{2,}", with: "", options: .regularExpression)
             .replacingOccurrences(of: "['’‘`]", with: "", options: .regularExpression)
+            .replacingOccurrences(of: "(?<=\\p{L})-(?=\\p{L})", with: "", options: .regularExpression) // "tenda-i" → "tendai"
             .replacingOccurrences(of: "[^\\p{L}\\p{N}]+", with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)
     }
@@ -178,7 +179,7 @@ extension String {
     /// Turns the stored HTML lyrics into plain lines.
     func formatLyrics() -> String {
         let withBreaks = replacingOccurrences(of: "<br\\s*/?>", with: "\n", options: [.regularExpression, .caseInsensitive])
-            .replacingOccurrences(of: "</p>", with: "\n", options: .caseInsensitive)
+            .replacingOccurrences(of: "</p>", with: "\n\n", options: .caseInsensitive) // Guide paragraphs
         return withBreaks.strippingHTML()
             .split(separator: "\n", omittingEmptySubsequences: false)
             .map { $0.trimmingCharacters(in: .whitespaces) }

@@ -12,6 +12,10 @@ struct HymnReaderView: View {
     @Environment(AppRouter.self) private var router
 
     @State private var currentID: Int?
+    /// The page last settled on by the user; used to re-snap after rotation or iPad resizing,
+    /// when the paging offset would otherwise be left between two hymns.
+    @State private var settledID: Int?
+    @State private var pageWidth: CGFloat = 0
     @State private var showingTextOptions = false
     @State private var showingShareOptions = false
     @State private var presenting = false
@@ -19,6 +23,7 @@ struct HymnReaderView: View {
     init(route: ReaderRoute) {
         self.route = route
         _currentID = State(initialValue: route.hymnID)
+        _settledID = State(initialValue: route.hymnID)
     }
 
     private var hymns: [Hymn] { route.context.compactMap(library.hymn(id:)) }
@@ -38,6 +43,20 @@ struct HymnReaderView: View {
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $currentID)
         .scrollIndicators(.hidden)
+        // Full width in landscape too, so pages line up with the screen and the next
+        // hymn doesn't peek in. Text stays centred (max 680 pt), clear of the notch.
+        .ignoresSafeArea(.container, edges: .horizontal)
+        .onScrollPhaseChange { _, phase in
+            if phase == .idle { settledID = currentID }
+        }
+        // A paging scroll view keeps its old offset when the width changes (rotation, iPad
+        // resizing) and ends up between two hymns. Rebuilding it at the new width opens it
+        // straight on the hymn the reader was on.
+        .id(pageWidth)
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { _, width in
+            if let settledID { currentID = settledID }
+            pageWidth = width
+        }
         .background(settings.backgroundTheme.backgroundColor.ignoresSafeArea())
         .navigationTitle(current?.heading ?? "")
         .navigationBarTitleDisplayMode(.inline)
@@ -45,14 +64,16 @@ struct HymnReaderView: View {
         .toolbar { topToolbar; bottomToolbar }
         .sensoryFeedback(.selection, trigger: currentID)
         .onAppear {
-            if let current { userData.markViewed(current) }
             UIApplication.shared.isIdleTimerDisabled = settings.keepScreenOn
+        }
+        // Only hymns you stay on for a moment go into Recent, not every page you flick past.
+        .task(id: currentID) {
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled, let current else { return }
+            userData.markViewed(current)
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
-        }
-        .onChange(of: currentID) {
-            if let current { userData.markViewed(current) }
         }
         .onChange(of: settings.keepScreenOn) {
             UIApplication.shared.isIdleTimerDisabled = settings.keepScreenOn
@@ -158,7 +179,9 @@ struct HymnReaderView: View {
 
     private func step(_ offset: Int) {
         guard let index = currentIndex, route.context.indices.contains(index + offset) else { return }
-        withAnimation(.snappy) { currentID = route.context[index + offset] }
+        let target = route.context[index + offset]
+        settledID = target
+        withAnimation(.snappy) { currentID = target }
     }
 }
 
@@ -206,7 +229,7 @@ struct HymnPage: View {
                             Text("\(verse.number)")
                                 .font(settings.font(size: settings.fontSize * scale * 0.7).weight(.bold))
                                 .monospacedDigit()
-                                .foregroundStyle(.tint)
+                                .foregroundStyle(theme.accentColor.map(AnyShapeStyle.init) ?? AnyShapeStyle(.tint))
                                 .frame(minWidth: 18 * scale, alignment: .trailing)
                                 .accessibilityLabel("Verse \(verse.number)")
                         }
@@ -237,28 +260,65 @@ struct PresentationView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var page = 0
 
+    private struct Slide: Identifiable {
+        let id: Int
+        let label: String
+        let text: String
+        let isProse: Bool
+    }
+
+    /// Lyrics: one slide per verse. Guide: one slide per paragraph.
+    private var slides: [Slide] {
+        if hymn.book == .guide {
+            let paragraphs = hymn.verses
+                .flatMap { $0.text.components(separatedBy: "\n\n") }
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            return paragraphs.enumerated().map { index, text in
+                Slide(id: index, label: "\(hymn.heading) · \(index + 1) of \(paragraphs.count)", text: text, isProse: true)
+            }
+        }
+        return hymn.verses.enumerated().map { index, verse in
+            let label = hymn.verses.count > 1 ? "\(hymn.heading) · Verse \(verse.number) of \(hymn.verses.count)" : hymn.heading
+            return Slide(id: index, label: label, text: verse.text, isProse: false)
+        }
+    }
+
     var body: some View {
         ZStack(alignment: .topTrailing) {
             Color.black.ignoresSafeArea()
 
             TabView(selection: $page) {
-                ForEach(Array(hymn.verses.enumerated()), id: \.offset) { index, verse in
+                ForEach(slides) { slide in
                     VStack(spacing: 20) {
-                        Text(hymn.verses.count > 1 ? "\(hymn.heading) · Verse \(verse.number) of \(hymn.verses.count)" : hymn.heading)
+                        Text(slide.label)
                             .font(.headline)
                             .foregroundStyle(.white.opacity(0.6))
-                        Text(verse.text)
-                            .font(.system(size: 48, weight: .semibold, design: .serif))
-                            // One lyric line per screen line: shrink to fit rather than wrap mid-line.
-                            .lineLimit(verse.text.split(separator: "\n").count)
-                            .minimumScaleFactor(0.2)
-                            .multilineTextAlignment(.center)
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        if slide.isProse {
+                            // Guide readings are long paragraphs: wrap at a readable size and scroll.
+                            ScrollView {
+                                Text(slide.text)
+                                    .font(.system(size: 30, weight: .medium, design: .serif))
+                                    .lineSpacing(6)
+                                    .foregroundStyle(.white)
+                                    .frame(maxWidth: 900, alignment: .leading)
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .scrollIndicators(.visible)
+                        } else {
+                            Text(slide.text)
+                                .font(.system(size: 48, weight: .semibold, design: .serif))
+                                // One lyric line per screen line: shrink to fit rather than wrap mid-line.
+                                .lineLimit(slide.text.split(separator: "\n").count)
+                                .minimumScaleFactor(0.2)
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
                     }
                     .padding(.horizontal, 32)
                     .padding(.vertical, 48)
-                    .tag(index)
+                    .tag(slide.id)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .always))

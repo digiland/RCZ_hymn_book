@@ -50,7 +50,13 @@ enum BackgroundTheme: String, CaseIterable, Identifiable {
 
     var backgroundColor: Color { Color(uiColor) }
     var textColor: Color { Color(textUIColor) }
-    var secondaryTextColor: Color { Color(textUIColor).opacity(0.6) }
+    // 0.72 keeps secondary text above 4.5:1 contrast on every page color, sepia included.
+    var secondaryTextColor: Color { Color(textUIColor).opacity(0.72) }
+
+    /// Verse-number color; system blue is too faint on sepia.
+    var accentColor: Color? {
+        self == .sepia ? Color(red: 0.55, green: 0.3, blue: 0.1) : nil
+    }
 
     var uiColor: UIColor {
         switch self {

@@ -51,11 +51,14 @@ final class HymnLibrary {
         guard !folded.isEmpty else { return [] }
         let words = folded.split(separator: " ").map(String.init)
         let number = Int(folded)
+        let bookNumber = Self.bookAndNumber(words)
 
         var ranked: [(rank: Int, result: SearchResult)] = []
         for hymn in all where book == nil || hymn.book == book {
             let rank: Int
-            if let number, hymn.number == number {
+            if let bookNumber, hymn.book == bookNumber.book, hymn.number == bookNumber.number {
+                rank = 0
+            } else if let number, hymn.number == number {
                 rank = 0
             } else if hymn.foldedTitle.hasPrefix(folded) {
                 rank = 1
@@ -75,6 +78,16 @@ final class HymnLibrary {
             if $0.result.hymn.book != $1.result.hymn.book { return $0.result.hymn.book.order < $1.result.hymn.book.order }
             return $0.result.hymn.number < $1.result.hymn.number
         }.map(\.result)
+    }
+
+    /// Reads queries like "hymn 12", "varwi 5" or "cho 3" as a book plus a number.
+    private static func bookAndNumber(_ words: [String]) -> (book: HymnBook, number: Int)? {
+        guard words.count == 2, words[0].count >= 3, let number = Int(words[1]) else { return nil }
+        let word = words[0]
+        let book = HymnBook.allCases.first { book in
+            [book.itemName, book.title].map(Hymn.fold).contains { $0.hasPrefix(word) }
+        }
+        return book.map { ($0, number) }
     }
 
     // MARK: - Loading

@@ -47,7 +47,14 @@ struct HymnRow: View {
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(hymn.heading), \(hymn.title)")
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        var parts = ["\(hymn.heading), \(hymn.title)"]
+        if let snippet { parts.append(snippet) }
+        if userData.isFavorite(hymn) { parts.append("Favorite") }
+        return parts.joined(separator: ", ")
     }
 
     private var secondary: String? {

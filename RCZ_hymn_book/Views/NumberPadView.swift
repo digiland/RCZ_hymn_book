@@ -22,6 +22,8 @@ struct NumberPadView: View {
 
     var body: some View {
         NavigationStack {
+            // Scrolls only when it doesn't fit (iPhone landscape, very large text).
+            ScrollView {
             VStack(spacing: 20) {
                 Picker("Book", selection: $book) {
                     ForEach(HymnBook.allCases) { book in
@@ -64,6 +66,8 @@ struct NumberPadView: View {
             }
             .padding(.horizontal)
             .padding(.bottom)
+            }
+            .scrollBounceBehavior(.basedOnSize)
             .navigationTitle("Go to Number")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -79,7 +83,9 @@ struct NumberPadView: View {
     private func digitKey(_ digit: String) -> some View {
         key(label: Text(digit), name: digit) {
             guard digits.count < 3, !(digits.isEmpty && digit == "0" && library.hymn(book: book, number: 0) == nil) else { return }
-            withAnimation(.snappy) { digits.append(digit) }
+            withAnimation(.snappy) {
+                if digits == "0" { digits = digit } else { digits.append(digit) } // no "05"
+            }
         }
     }
 

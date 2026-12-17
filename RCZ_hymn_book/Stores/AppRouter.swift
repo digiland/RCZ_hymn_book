@@ -54,6 +54,7 @@ final class AppRouter {
 
     func showToast(_ message: String) {
         withAnimation(.snappy) { toastMessage = message }
+        AccessibilityNotification.Announcement(message).post()
         toastTask?.cancel()
         toastTask = Task {
             try? await Task.sleep(for: .seconds(1.6))

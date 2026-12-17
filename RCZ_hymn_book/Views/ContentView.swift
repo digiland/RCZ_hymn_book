@@ -8,9 +8,8 @@
 import SwiftUI
 
 struct ContentView: View {
-    @State private var library = HymnLibrary()
-    @State private var userData = UserData()
-    @State private var settings = UserSettings()
+    @Environment(UserSettings.self) private var settings
+    // Navigation is per window; the stores come from the App and are shared.
     @State private var router = AppRouter()
 
     var body: some View {
@@ -59,14 +58,8 @@ struct ContentView: View {
                     .accessibilityAddTraits(.updatesFrequently)
             }
         }
-        .environment(library)
-        .environment(userData)
-        .environment(settings)
         .environment(router)
         .preferredColorScheme(settings.backgroundTheme.colorScheme)
-        .onAppear {
-            userData.importLegacyFavorites(library.legacyFavoriteRefs)
-        }
     }
 }
 
@@ -83,4 +76,7 @@ extension View {
 
 #Preview {
     ContentView()
+        .environment(HymnLibrary())
+        .environment(UserData())
+        .environment(UserSettings())
 }

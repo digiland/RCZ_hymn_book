@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import PDFKit
 import Testing
 @testable import RCZ_hymn_book
 
@@ -110,5 +111,42 @@ struct UserDataTests {
         data.toggleFavorite(HymnLibrary().hymn(ref: "Hymn-5")!)
         data.importLegacyFavorites(["Hymn-5"])
         #expect(data.favoriteRefs.isEmpty)
+    }
+}
+
+@MainActor
+struct ReviewFixTests {
+    let library = HymnLibrary()
+
+    @Test func bookWordPlusNumberFindsThatEntry() {
+        #expect(library.search("hymn 12").first?.hymn.ref == "Hymn-12")
+        #expect(library.search("Varwi 5").first?.hymn.ref == "Varwi-5")
+        #expect(library.search("cho 3").first?.hymn.ref == "Chorus-3")
+    }
+
+    @Test func hyphenatedWordsFoldTogether() {
+        #expect(Hymn.fold("tenda-i") == "tendai")
+        #expect(Hymn.fold("Makaisvo-shananguka") == "makaisvoshananguka")
+    }
+
+    @Test func guideParagraphsKeepBlankLines() throws {
+        let guide = try #require(library.hymns(in: .guide).max { ($0.lyrics?.count ?? 0) < ($1.lyrics?.count ?? 0) })
+        #expect(guide.lyrics?.contains("\n\n") == true)
+    }
+
+    @Test func longEntriesSpanSeveralPDFPages() throws {
+        let guide = try #require(library.hymns(in: .guide).max { ($0.lyrics?.count ?? 0) < ($1.lyrics?.count ?? 0) })
+        let data = HymnExporter.pdf(for: [guide])
+        let pages = try #require(PDFDocument(data: data)).pageCount
+        #expect(pages > 1)
+    }
+
+    @Test func imagesGrowWithTheText() throws {
+        let short = try #require(library.hymns(in: .chorus).min { ($0.lyrics?.count ?? 0) < ($1.lyrics?.count ?? 0) })
+        let long = try #require(library.hymns(in: .hymn).max { ($0.lyrics?.count ?? 0) < ($1.lyrics?.count ?? 0) })
+        let shortImage = HymnExporter.image(for: short, theme: .light)
+        let longImage = HymnExporter.image(for: long, theme: .light)
+        #expect(shortImage.scale == 1)
+        #expect(longImage.size.height > shortImage.size.height * 2)
     }
 }
