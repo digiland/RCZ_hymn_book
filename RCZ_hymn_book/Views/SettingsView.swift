@@ -89,16 +89,15 @@ struct SettingsView: View {
                 if showsAbout {
                     Section("About") {
                         VStack(spacing: 10) {
-                            Image("RCZLogo")
+                            Image("AppMark")
                                 .resizable()
                                 .scaledToFit()
-                                .frame(width: 120, height: 120)
-                                .clipShape(.circle)
-                                .accessibilityLabel("Reformed Church in Zimbabwe logo")
-                            Text("Reformed Church in Zimbabwe")
+                                .frame(width: 96, height: 96)
+                                .accessibilityHidden(true)
+                            Text("RCZ Hymn Book")
                                 .font(.headline)
-                            Text("Kuda kwenyu ngakuitwe")
-                                .font(.subheadline.italic())
+                            Text("Hymns, Varwi, Choruses and Guide")
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity)
