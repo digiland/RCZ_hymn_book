@@ -11,6 +11,11 @@ struct SearchView: View {
     @Environment(AppRouter.self) private var router
     @State private var query = ""
     @State private var scope: SearchScope = .all
+    @State private var isSearching = false
+    @FocusState private var fieldFocused: Bool
+
+    /// Example searches shown before anything is typed; tapping one runs it.
+    private let examples = ["12", "Mwari", "tendai", "Jesu"]
 
     var body: some View {
         @Bindable var router = router
@@ -20,6 +25,19 @@ struct SearchView: View {
         NavigationStack(path: $router.searchPath) {
             List {
                 if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Section("Try") {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(examples, id: \.self) { example in
+                                    Button(example) { query = example }
+                                        .buttonStyle(.bordered)
+                                        .buttonBorderShape(.capsule)
+                                }
+                            }
+                        }
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                    }
                     Section {
                         Label("Type a number to find that hymn in every book", systemImage: "number")
                         Label("Or words from a title or any verse", systemImage: "text.magnifyingglass")
@@ -43,7 +61,8 @@ struct SearchView: View {
                 }
             }
             .navigationTitle("Search")
-            .searchable(text: $query, prompt: "Number, title or words")
+            .searchable(text: $query, isPresented: $isSearching, prompt: "Number, title or words")
+            .searchFocused($fieldFocused)
             .searchScopes($scope, activation: .onSearchPresentation) {
                 Text("All").tag(SearchScope.all)
                 ForEach(HymnBook.allCases) { book in
@@ -51,6 +70,20 @@ struct SearchView: View {
                 }
             }
             .readerDestination()
+        }
+        // Opening the Search tab goes straight to typing: field active, keyboard up.
+        .onAppear(perform: startTyping)
+        .onChange(of: router.tab) { _, tab in
+            if tab == .search { startTyping() }
+        }
+    }
+
+    private func startTyping() {
+        guard router.tab == .search, router.searchPath.isEmpty else { return }
+        isSearching = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            fieldFocused = true
         }
     }
 
