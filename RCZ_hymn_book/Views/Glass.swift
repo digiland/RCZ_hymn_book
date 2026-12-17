@@ -54,3 +54,16 @@ extension View {
         }
     }
 }
+
+extension View {
+    /// Half-height detents suit iPhone; on iPad, where sheets are already a compact card,
+    /// they would cut the content off, so the sheet keeps its natural size there.
+    @ViewBuilder
+    func phoneDetents(_ detents: Set<PresentationDetent>) -> some View {
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            presentationDetents(detents)
+        } else {
+            self
+        }
+    }
+}

@@ -80,7 +80,7 @@ struct HymnReaderView: View {
         }
         .sheet(isPresented: $showingTextOptions) {
             SettingsView(showsAbout: false)
-                .presentationDetents([.medium, .large])
+                .phoneDetents([.medium, .large])
         }
         .sheet(isPresented: $showingShareOptions) {
             if let current {
@@ -94,7 +94,7 @@ struct HymnReaderView: View {
                             }
                         }
                 }
-                .presentationDetents([.medium])
+                .phoneDetents([.medium])
             }
         }
         .fullScreenCover(isPresented: $presenting) {

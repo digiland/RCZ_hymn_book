@@ -25,6 +25,15 @@ final class ScreenshotTourTests: XCTestCase {
 
     private func settle(_ s: UInt32 = 1) { sleep(s) }
 
+    /// iPhone puts tabs in a bottom tab bar; iPad (iOS 18+) shows them at the top,
+    /// where they may not be exposed as a tab bar.
+    @MainActor
+    private func tab(_ name: String, in app: XCUIApplication) -> XCUIElement {
+        let inBar = app.tabBars.buttons[name]
+        if inBar.waitForExistence(timeout: 2) { return inBar }
+        return app.buttons.matching(identifier: name).firstMatch
+    }
+
     @MainActor
     private func dismissSystemAlerts(_ app: XCUIApplication) {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -91,12 +100,12 @@ final class ScreenshotTourTests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         settle(1)
 
-        app.tabBars.buttons["Favorites"].tap()
+        tab("Favorites", in: app).tap()
         settle(2)
         XCTAssertTrue(app.navigationBars["Favorites"].exists)
         save("05-favorites")
 
-        app.tabBars.buttons["Library"].tap()
+        tab("Library", in: app).tap()
         app.buttons["Settings"].tap()
         settle(2)
         save("06-settings")
@@ -104,12 +113,20 @@ final class ScreenshotTourTests: XCTestCase {
         settle(1)
 
         // Search last: while searching, iOS 26 folds the tab bar away.
-        app.tabBars.buttons["Search"].tap()
+        tab("Search", in: app).tap()
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("tendai")
         settle(2)
+        // On iPad the keyboard would cover half the results.
+        let hide = app.keyboards.buttons["Hide keyboard"]
+        if hide.exists {
+            hide.tap()
+        } else {
+            field.typeText("\n")   // iPhone: the Search key closes the keyboard
+        }
+        settle(1)
         save("07-search")
     }
 }
