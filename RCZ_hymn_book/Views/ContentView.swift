@@ -8,272 +8,78 @@
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var hymnStore = HymnStore()
-    @StateObject private var userSettings = UserSettings()
+    @State private var library = HymnLibrary()
+    @State private var userData = UserData()
+    @State private var settings = UserSettings()
+    @State private var router = AppRouter()
 
     var body: some View {
-        TabView {
-            // Main Hymns Tab (showing only "Hymn" type)
-            MainHymnsView(hymnStore: hymnStore, userSettings: userSettings)
-                .tabItem {
-                    Image(systemName: "music.note.list")
-                    Text("Hymns")
-                }
-            
-            // Guide Tab
-            HymnTypeView(hymnType: "Guide", hymnStore: hymnStore, userSettings: userSettings)
-                .tabItem {
-                    Image(systemName: "book")
-                    Text("Guide")
-                }
-            
-            // Varwi Tab
-            HymnTypeView(hymnType: "Varwi", hymnStore: hymnStore, userSettings: userSettings)
-                .tabItem {
-                    Image(systemName: "music.note")
-                    Text("Varwi")
-                }
-            
-            // Chorus Tab
-            HymnTypeView(hymnType: "Chorus", hymnStore: hymnStore, userSettings: userSettings)
-                .tabItem {
-                    Image(systemName: "music.mic")
-                    Text("Chorus")
-                }
-            
-            // Favorites Tab
-            FavoritesView(hymnStore: hymnStore, userSettings: userSettings)
-                .tabItem {
-                    Image(systemName: "star.fill")
-                    Text("Favorites")
-                }
-            
-            // Settings Tab
-            SettingsView(userSettings: userSettings)
-                .tabItem {
-                    Image(systemName: "gearshape.fill")
-                    Text("Settings")
-                }
-        }
-        .applyTheme(userSettings)
-    }
-}
+        @Bindable var router = router
 
-// MARK: - Main Hymns View (for "Hymn" type only)
-
-struct MainHymnsView: View {
-    @ObservedObject var hymnStore: HymnStore
-    @ObservedObject var userSettings: UserSettings
-    @State private var searchText = ""
-    @State private var showingCopyAlert = false
-    @State private var copyAlertMessage = ""
-    
-    var body: some View {
-        NavigationStack {
-            VStack {
-                SearchBar(text: $searchText, onSearchTextChanged: searchHymns)
-                
-                if hymnStore.isLoading || hymnStore.isFiltering {
-                    ProgressView("Loading hymns...")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let errorMessage = hymnStore.errorMessage {
-                    ContentUnavailableView(
-                        "Error Loading Hymns",
-                        systemImage: "exclamationmark.triangle",
-                        description: Text(errorMessage)
-                    )
-                } else if hymnStore.hymns.isEmpty {
-                    ContentUnavailableView(
-                        searchText.isEmpty ? "No Hymns Available" : "No Results Found",
-                        systemImage: searchText.isEmpty ? "music.note.list" : "magnifyingglass",
-                        description: Text(searchText.isEmpty ?
-                                        "No hymns found in the database." :
-                                        "Try searching with different keywords.")
-                    )
-                } else {
-                    List(hymnStore.hymns) { hymn in
-                        NavigationLink(destination: HymnDetailView(hymnStore: hymnStore, hymn: hymn, userSettings: userSettings)) {
-                            HymnRow(hymn: hymn)
-                        }
-                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            Button {
-                                copyHymnToClipboard(hymn)
-                            } label: {
-                                Image(systemName: "doc.on.clipboard")
-                            }
-                            .tint(.blue)
-                            
-                            Button {
-                                hymnStore.setFavorite(!hymn.favorite, for: hymn)
-                            } label: {
-                                Image(systemName: hymn.favorite ? "star.slash" : "star")
-                            }
-                            .tint(hymn.favorite ? .gray : .yellow)
-                        }
-                    }
-                    .listStyle(.plain)
-                }
+        TabView(selection: $router.tab) {
+            Tab("Library", systemImage: "books.vertical", value: AppTab.library) {
+                LibraryView()
             }
-            .alert("Copied to Clipboard", isPresented: $showingCopyAlert) {
-                Button("OK") { }
-            } message: {
-                Text(copyAlertMessage)
+            Tab("Favorites", systemImage: "star", value: AppTab.favorites) {
+                FavoritesView()
             }
-            .navigationTitle("RCZ Hymn Book")
-            .onAppear {
-                hymnStore.filterHymns(byType: "Hymn")
+            Tab("Recent", systemImage: "clock", value: AppTab.recent) {
+                RecentView()
+            }
+            Tab(value: AppTab.search, role: .search) {
+                SearchView()
             }
         }
-    }
-    
-    // MARK: - Private Methods
-    
-    private func copyHymnToClipboard(_ hymn: Hymn) {
-        var shareText = hymn.displayTitle + "\n\n"
-        if let lyrics = hymn.lyrics {
-            shareText += lyrics
+        .minimizingTabBarOnScroll()
+        .tabAccessory(isEnabled: router.isShowingList) {
+            Button {
+                router.showingNumberPad = true
+            } label: {
+                Label("Go to \(router.book.itemName) Number", systemImage: "number")
+                    .frame(maxWidth: .infinity)
+            }
+            .accessibilityIdentifier("numberPadAccessory")
         }
-        shareText += "\n\nShared from RCZ Hymn Book"
-        
-        UIPasteboard.general.string = shareText
-        copyAlertMessage = "Hymn text copied to clipboard"
-        showingCopyAlert = true
-        
-        let impact = UIImpactFeedbackGenerator(style: .light)
-        impact.impactOccurred()
-    }
-    
-    private func searchHymns() {
-        hymnStore.searchAndFilter(query: searchText, type: "Hymn")
-    }
-}
-
-// MARK: - Favorites View
-
-struct FavoritesView: View {
-    @ObservedObject var hymnStore: HymnStore
-    @ObservedObject var userSettings: UserSettings
-    @State private var searchText = ""
-    @State private var showingShareSheet = false
-    @State private var showingCopyAlert = false
-    @State private var copyAlertMessage = ""
-    
-    var body: some View {
-        NavigationStack {
-            VStack {
-                SearchBar(text: $searchText, onSearchTextChanged: searchFavorites)
-                
-                if hymnStore.isLoading || hymnStore.isFiltering {
-                    ProgressView("Loading favorites...")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let errorMessage = hymnStore.errorMessage {
-                    ContentUnavailableView(
-                        "Error Loading Favorites",
-                        systemImage: "exclamationmark.triangle",
-                        description: Text(errorMessage)
-                    )
-                } else if hymnStore.hymns.isEmpty {
-                    ContentUnavailableView(
-                        searchText.isEmpty ? "No Favorites" : "No Results Found",
-                        systemImage: searchText.isEmpty ? "star.fill" : "magnifyingglass",
-                        description: Text(searchText.isEmpty ?
-                                        "You have not favorited any hymns yet." :
-                                        "Try searching with different keywords.")
-                    )
-                } else {
-                    List(hymnStore.hymns) { hymn in
-                        NavigationLink(destination: HymnDetailView(hymnStore: hymnStore, hymn: hymn, userSettings: userSettings)) {
-                            HymnRow(hymn: hymn)
-                        }
-                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            Button {
-                                copyHymnToClipboardInFavorites(hymn)
-                            } label: {
-                                Image(systemName: "doc.on.clipboard")
-                            }
-                            .tint(.blue)
-                            
-                            Button {
-                                hymnStore.setFavorite(false, for: hymn)
-                            } label: {
-                                Image(systemName: "star.slash")
-                            }
-                            .tint(.gray)
-                        }
-                    }
-                    .listStyle(.plain)
-                }
-            }
-            .alert("Copied to Clipboard", isPresented: $showingCopyAlert) {
-                Button("OK") { }
-            } message: {
-                Text(copyAlertMessage)
-            }
-            .navigationTitle("Favorites")
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    if !hymnStore.hymns.isEmpty {
-                        Button(action: { showingShareSheet = true }) {
-                            Image(systemName: "square.and.arrow.up")
-                        }
-                        .accessibilityLabel("Share favorites")
-                    }
-                }
-            }
-            .sheet(isPresented: $showingShareSheet) {
-                NavigationView {
-                    CollectionSharingView(
-                        hymns: hymnStore.hymns,
-                        collectionName: "My Favorite Hymns",
-                        userSettings: userSettings
-                    )
-                    .navigationTitle("Share Favorites")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .navigationBarTrailing) {
-                            Button("Done") {
-                                showingShareSheet = false
-                            }
-                        }
-                    }
-                }
-            }
-            .onAppear {
-                hymnStore.filterFavoriteHymns()
+        .sheet(isPresented: $router.showingNumberPad) {
+            NumberPadView()
+                .presentationDetents([.height(580), .large])
+        }
+        .sheet(isPresented: $router.showingSettings) {
+            SettingsView()
+        }
+        .overlay(alignment: .top) {
+            if let message = router.toastMessage {
+                Label(message, systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+                    .glassCapsule()
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .accessibilityAddTraits(.updatesFrequently)
             }
         }
-    }
-    
-    private func copyHymnToClipboardInFavorites(_ hymn: Hymn) {
-        var shareText = hymn.displayTitle + "\n\n"
-        if let lyrics = hymn.lyrics {
-            shareText += lyrics
-        }
-        shareText += "\n\nShared from RCZ Hymn Book"
-        
-        UIPasteboard.general.string = shareText
-        copyAlertMessage = "Hymn text copied to clipboard"
-        showingCopyAlert = true
-        
-        let impact = UIImpactFeedbackGenerator(style: .light)
-        impact.impactOccurred()
-    }
-    
-    private func searchFavorites() {
-        if searchText.isEmpty {
-            hymnStore.filterFavoriteHymns()
-        } else {
-            hymnStore.hymns = hymnStore.allHymnsPublic.filter { $0.favorite &&
-                ($0.key.localizedCaseInsensitiveContains(searchText) ||
-                 $0.title.localizedCaseInsensitiveContains(searchText) ||
-                 $0.data.localizedCaseInsensitiveContains(searchText))
-            }
+        .environment(library)
+        .environment(userData)
+        .environment(settings)
+        .environment(router)
+        .preferredColorScheme(settings.backgroundTheme.colorScheme)
+        .onAppear {
+            userData.importLegacyFavorites(library.legacyFavoriteRefs)
         }
     }
 }
 
-// HIG: All navigation uses system NavigationStack and TabView for consistency.
-// Accessibility: All main views use system controls and provide feedback for errors and empty states.
+// MARK: - Shared navigation
+
+extension View {
+    /// Every tab pushes the same reader.
+    func readerDestination() -> some View {
+        navigationDestination(for: ReaderRoute.self) { route in
+            HymnReaderView(route: route)
+        }
+    }
+}
 
 #Preview {
     ContentView()

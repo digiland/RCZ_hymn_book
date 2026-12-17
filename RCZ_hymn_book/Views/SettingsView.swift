@@ -7,177 +7,160 @@
 
 import SwiftUI
 
+/// Reading settings. Opened from the Library (with About) or from the reader's text button.
 struct SettingsView: View {
-    @ObservedObject var userSettings: UserSettings
+    var showsAbout = true
+
+    @Environment(UserSettings.self) private var settings
+    @Environment(HymnLibrary.self) private var library
     @Environment(\.dismiss) private var dismiss
-    @State private var showingResetAlert = false
-    
-    let showDoneButton: Bool
-    
-    init(userSettings: UserSettings, showDoneButton: Bool = false) {
-        self.userSettings = userSettings
-        self.showDoneButton = showDoneButton
-    }
-    
+    @State private var confirmingReset = false
+
     var body: some View {
+        @Bindable var settings = settings
+
         NavigationStack {
             Form {
-                // MARK: - Font Settings Section
-                Section("Font Settings") {
-                    // Font Size
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("Font Size")
-                            Spacer()
-                            Text("\(Int(userSettings.fontSize))pt")
-                                .foregroundColor(.secondary)
-                                .font(.caption)
-                                .monospacedDigit()
-                        }
-                        
-                        Slider(value: $userSettings.fontSize, in: 12...28, step: 1) {
-                            Text("Font Size")
-                        }
-                        .tint(.accentColor)
-                    }
-                    .padding(.vertical, 4)
-                    
-                    // Font Family
-                    Picker("Font Family", selection: $userSettings.fontFamily) {
-                        ForEach(FontFamily.allCases) { font in
-                            Text(font.displayName)
-                                .tag(font)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    
-                    // Line Spacing
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("Line Spacing")
-                            Spacer()
-                            Text("\(Int(userSettings.lineSpacing))pt")
-                                .foregroundColor(.secondary)
-                                .font(.caption)
-                                .monospacedDigit()
-                        }
-                        
-                        Slider(value: $userSettings.lineSpacing, in: 2...16, step: 1) {
-                            Text("Line Spacing")
-                        }
-                        .tint(.accentColor)
-                    }
-                    .padding(.vertical, 4)
-                }
-                
-                // MARK: - Theme Settings Section
-                Section("Appearance") {
-                    Picker("Background Theme", selection: $userSettings.backgroundTheme) {
-                        ForEach(BackgroundTheme.allCases) { theme in
-                            HStack {
-                                Circle()
-                                    .fill(theme.backgroundColor)
-                                    .stroke(Color.gray.opacity(0.3), lineWidth: 1)
-                                    .frame(width: 20, height: 20)
-                                Text(theme.displayName)
-                            }
-                            .tag(theme)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                }
-                
-                // MARK: - Preview Section
-                Section("Live Preview") {
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text("Sample Hymn Title")
-                            .font(userSettings.titleFont)
-                            .foregroundColor(userSettings.backgroundTheme.textColor)
-                            .animation(.easeInOut(duration: 0.3), value: userSettings.fontSize)
-                            .animation(.easeInOut(duration: 0.3), value: userSettings.fontFamily)
-                        
-                        Text("This is how your hymn text will appear with the current settings. You can adjust the font size, family, line spacing, and background theme to create the perfect reading experience for your needs.")
-                            .font(userSettings.dynamicFont)
-                            .lineSpacing(userSettings.lineSpacing)
-                            .foregroundColor(userSettings.backgroundTheme.textColor)
-                            .animation(.easeInOut(duration: 0.3), value: userSettings.fontSize)
-                            .animation(.easeInOut(duration: 0.3), value: userSettings.fontFamily)
-                            .animation(.easeInOut(duration: 0.3), value: userSettings.lineSpacing)
-                    }
-                    .padding()
-                    .background(userSettings.backgroundTheme.backgroundColor)
-                    .cornerRadius(8)
-                    .animation(.easeInOut(duration: 0.3), value: userSettings.backgroundTheme)
-                }
-                
-                // MARK: - About Section
-                Section("About Reading Settings") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("Font Size Control", systemImage: "textformat.size")
-                        Text("Adjust text size from 12pt to 28pt for optimal readability")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                    
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("Multiple Font Families", systemImage: "textformat")
-                        Text("Choose from carefully selected fonts designed for comfortable reading")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                    
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("Custom Line Spacing", systemImage: "text.line.first.and.arrowtriangle.forward")
-                        Text("Adjust line spacing to reduce eye strain during extended reading")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                    
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("Background Themes", systemImage: "circle.lefthalf.filled")
-                        Text("Choose between light, dark, sepia, or system themes")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                }
-                
-                // MARK: - Reset Section
                 Section {
-                    Button("Reset to Defaults") {
-                        showingResetAlert = true
+                    preview
+                        .listRowInsets(EdgeInsets())
+                }
+
+                Section("Text") {
+                    HStack {
+                        Button {
+                            settings.adjustFontSize(by: -2)
+                        } label: {
+                            Label("Smaller", systemImage: "textformat.size.smaller")
+                                .labelStyle(.iconOnly)
+                        }
+                        .disabled(settings.fontSize <= UserSettings.fontSizeRange.lowerBound)
+
+                        Spacer()
+                        Text("\(Int(settings.fontSize)) pt")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                        Spacer()
+
+                        Button {
+                            settings.adjustFontSize(by: 2)
+                        } label: {
+                            Label("Larger", systemImage: "textformat.size.larger")
+                                .labelStyle(.iconOnly)
+                        }
+                        .disabled(settings.fontSize >= UserSettings.fontSizeRange.upperBound)
                     }
-                    .foregroundColor(.red)
+                    .font(.title3)
+                    .buttonStyle(.borderless)
+
+                    Picker("Font", selection: $settings.fontFamily) {
+                        ForEach(FontFamily.allCases) { font in
+                            Text(font.displayName).tag(font)
+                        }
+                    }
+
+                    VStack(alignment: .leading) {
+                        LabeledContent("Line Spacing", value: "\(Int(settings.lineSpacing)) pt")
+                        Slider(value: $settings.lineSpacing, in: UserSettings.lineSpacingRange, step: 1)
+                    }
+
+                    Toggle("Verse Numbers", isOn: $settings.showVerseNumbers)
+                }
+
+                Section("Page Color") {
+                    HStack {
+                        ForEach(BackgroundTheme.allCases) { theme in
+                            themeSwatch(theme)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                Section {
+                    Toggle("Keep Screen On While Reading", isOn: $settings.keepScreenOn)
+                } footer: {
+                    Text("Stops the screen dimming during a service.")
+                }
+
+                if showsAbout {
+                    Section("About") {
+                        LabeledContent("Version", value: Self.appVersion)
+                        ForEach(HymnBook.allCases) { book in
+                            LabeledContent(book.title, value: "\(library.hymns(in: book).count)")
+                        }
+                    }
+                }
+
+                Section {
+                    Button("Reset Reading Settings", role: .destructive) {
+                        confirmingReset = true
+                    }
                 }
             }
-            .navigationTitle("Reading Settings")
+            .navigationTitle(showsAbout ? "Settings" : "Text Options")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if showDoneButton {
-                    ToolbarItem(placement: .navigationBarTrailing) {
-                        Button("Done") {
-                            dismiss()
-                        }
-                    }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
                 }
             }
-            .alert("Reset Settings", isPresented: $showingResetAlert) {
+            .confirmationDialog("Reset reading settings?", isPresented: $confirmingReset, titleVisibility: .visible) {
                 Button("Reset", role: .destructive) {
-                    withAnimation(.easeInOut(duration: 0.5)) {
-                        userSettings.resetToDefaults()
-                    }
+                    withAnimation { settings.resetToDefaults() }
                 }
-                Button("Cancel", role: .cancel) { }
-            } message: {
-                Text("Are you sure you want to reset all reading settings to their default values?")
             }
         }
     }
-}
 
-// MARK: - Preview
+    private var preview: some View {
+        let theme = settings.backgroundTheme
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Mwoyo wangu unofara sei")
+                .font(settings.titleFont())
+                .foregroundStyle(theme.textColor)
+            Text("Mwoyo wangu unofara sei,\nJesu unondida ndingaonga nei?")
+                .font(settings.bodyFont())
+                .lineSpacing(settings.lineSpacing)
+                .foregroundStyle(theme.textColor)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(20)
+        .background(theme.backgroundColor)
+        .animation(.snappy, value: settings.fontSize)
+        .accessibilityHidden(true)
+    }
+
+    private func themeSwatch(_ theme: BackgroundTheme) -> some View {
+        let selected = settings.backgroundTheme == theme
+        return Button {
+            withAnimation(.snappy) { settings.backgroundTheme = theme }
+        } label: {
+            VStack(spacing: 6) {
+                Circle()
+                    .fill(theme == .system ? AnyShapeStyle(LinearGradient(colors: [.white, .black], startPoint: .topLeading, endPoint: .bottomTrailing)) : AnyShapeStyle(theme.backgroundColor))
+                    .overlay(Circle().strokeBorder(selected ? Color.accentColor : .secondary.opacity(0.3), lineWidth: selected ? 3 : 1))
+                    .frame(width: 40, height: 40)
+                Text(theme.displayName)
+                    .font(.caption)
+                    .foregroundStyle(selected ? .primary : .secondary)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(theme.displayName) page color")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private static var appVersion: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let build = info?["CFBundleVersion"] as? String ?? "1"
+        return "\(version) (\(build))"
+    }
+}
 
 #Preview {
-    SettingsView(userSettings: UserSettings(), showDoneButton: true)
+    SettingsView()
+        .environment(UserSettings())
+        .environment(HymnLibrary())
 }
-
-// HIG: Settings use system Form, Section, and Picker for consistency and accessibility.

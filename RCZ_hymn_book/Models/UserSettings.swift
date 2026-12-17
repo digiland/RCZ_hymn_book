@@ -6,9 +6,9 @@
 //
 
 import SwiftUI
-import Foundation
+import Observation
 
-// MARK: - Font Family Enum
+// MARK: - Font Family
 
 enum FontFamily: String, CaseIterable, Identifiable {
     case system = "System"
@@ -17,194 +17,114 @@ enum FontFamily: String, CaseIterable, Identifiable {
     case helvetica = "Helvetica"
     case palatino = "Palatino"
     case baskerville = "Baskerville"
-    
+
     var id: String { rawValue }
-    
+
     var displayName: String {
-        switch self {
-        case .system: return "System Default"
-        case .georgia: return "Georgia"
-        case .times: return "Times New Roman"
-        case .helvetica: return "Helvetica"
-        case .palatino: return "Palatino"
-        case .baskerville: return "Baskerville"
-        }
-    }
-    
-    var font: Font {
-        switch self {
-        case .system: return .system(.body)
-        case .georgia: return .custom("Georgia", size: 16)
-        case .times: return .custom("Times New Roman", size: 16)
-        case .helvetica: return .custom("Helvetica", size: 16)
-        case .palatino: return .custom("Palatino", size: 16)
-        case .baskerville: return .custom("Baskerville", size: 16)
-        }
+        self == .system ? "System Default" : rawValue
     }
 }
 
-// MARK: - Background Theme Enum
+// MARK: - Background Theme
 
 enum BackgroundTheme: String, CaseIterable, Identifiable {
     case system = "System"
     case light = "Light"
     case dark = "Dark"
     case sepia = "Sepia"
-    
+
     var id: String { rawValue }
-    
+
     var displayName: String {
+        self == .system ? "Auto" : rawValue
+    }
+
+    /// Forced appearance for the whole app; `nil` follows the device.
+    var colorScheme: ColorScheme? {
         switch self {
-        case .system: return "System Default"
-        case .light: return "Light"
-        case .dark: return "Dark"
-        case .sepia: return "Sepia"
+        case .system: nil
+        case .light, .sepia: .light
+        case .dark: .dark
         }
     }
-    
-    var backgroundColor: Color {
-        switch self {
-        case .system: return Color(.systemBackground)
-        case .light: return Color.white
-        case .dark: return Color(red: 0.05, green: 0.05, blue: 0.05) // Very dark gray instead of pure black
-        case .sepia: return Color(red: 0.97, green: 0.94, blue: 0.85)
-        }
-    }
-    
-    var textColor: Color {
-        switch self {
-        case .system: return Color(.label)
-        case .light: return Color.black
-        case .dark: return Color(red: 0.95, green: 0.95, blue: 0.95) // Off-white for better readability
-        case .sepia: return Color(red: 0.2, green: 0.15, blue: 0.1)
-        }
-    }
-    
-    var secondaryTextColor: Color {
-        switch self {
-        case .system: return Color(.secondaryLabel)
-        case .light: return Color.gray
-        case .dark: return Color(red: 0.7, green: 0.7, blue: 0.7)
-        case .sepia: return Color(red: 0.4, green: 0.35, blue: 0.3)
-        }
-    }
-}
 
-// MARK: - User Settings Class
+    var backgroundColor: Color { Color(uiColor) }
+    var textColor: Color { Color(textUIColor) }
+    var secondaryTextColor: Color { Color(textUIColor).opacity(0.6) }
 
-class UserSettings: ObservableObject {
-    // MARK: - Published Properties
-    
-    @Published var fontSize: Double {
-        didSet { saveSettings() }
-    }
-    
-    @Published var fontFamily: FontFamily {
-        didSet { saveSettings() }
-    }
-    
-    @Published var lineSpacing: Double {
-        didSet { saveSettings() }
-    }
-    
-    @Published var backgroundTheme: BackgroundTheme {
-        didSet { saveSettings() }
-    }
-    
-    // MARK: - Initialization
-    
-    init() {
-        self.fontSize = UserDefaults.standard.object(forKey: "fontSize") as? Double ?? 16.0
-        self.fontFamily = FontFamily(rawValue: UserDefaults.standard.string(forKey: "fontFamily") ?? FontFamily.system.rawValue) ?? .system
-        self.lineSpacing = UserDefaults.standard.object(forKey: "lineSpacing") as? Double ?? 6.0
-        self.backgroundTheme = BackgroundTheme(rawValue: UserDefaults.standard.string(forKey: "backgroundTheme") ?? BackgroundTheme.system.rawValue) ?? .system
-    }
-    
-    // MARK: - Methods
-    
-    private func saveSettings() {
-        UserDefaults.standard.set(fontSize, forKey: "fontSize")
-        UserDefaults.standard.set(fontFamily.rawValue, forKey: "fontFamily")
-        UserDefaults.standard.set(lineSpacing, forKey: "lineSpacing")
-        UserDefaults.standard.set(backgroundTheme.rawValue, forKey: "backgroundTheme")
-    }
-    
-    func resetToDefaults() {
-        fontSize = 16.0
-        fontFamily = .system
-        lineSpacing = 6.0
-        backgroundTheme = .system
-    }
-    
-    // MARK: - Computed Properties
-    
-    var dynamicFont: Font {
-        switch fontFamily {
-        case .system:
-            return .system(size: fontSize)
-        default:
-            return .custom(fontFamily.rawValue, size: fontSize)
-        }
-    }
-    
-    var titleFont: Font {
-        switch fontFamily {
-        case .system:
-            return .system(size: fontSize + 6, weight: .bold)
-        default:
-            return .custom(fontFamily.rawValue, size: fontSize + 6)
-        }
-    }
-}
-
-// MARK: - Theme Environment Modifier
-
-struct ThemeModifier: ViewModifier {
-    let userSettings: UserSettings
-    @Environment(\.colorScheme) var systemColorScheme
-    
-    func body(content: Content) -> some View {
-        content
-            .preferredColorScheme(userSettings.backgroundTheme.colorScheme(for: systemColorScheme))
-    }
-}
-
-extension View {
-    func applyTheme(_ userSettings: UserSettings) -> some View {
-        self.modifier(ThemeModifier(userSettings: userSettings))
-    }
-}
-
-// MARK: - BackgroundTheme Extensions
-
-extension BackgroundTheme {
-    func colorScheme(for systemScheme: ColorScheme) -> ColorScheme? {
-        switch self {
-        case .system: return nil // Use system default
-        case .light: return .light
-        case .dark: return .dark
-        case .sepia: return .light // Sepia uses light mode base
-        }
-    }
-    
     var uiColor: UIColor {
         switch self {
-        case .system: return UIColor.systemBackground
-        case .light: return UIColor.white
-        case .dark: return UIColor(red: 0.05, green: 0.05, blue: 0.05, alpha: 1.0)
-        case .sepia: return UIColor(red: 0.97, green: 0.94, blue: 0.85, alpha: 1.0)
+        case .system: .systemBackground
+        case .light: .white
+        case .dark: UIColor(red: 0.05, green: 0.05, blue: 0.05, alpha: 1)
+        case .sepia: UIColor(red: 0.97, green: 0.94, blue: 0.85, alpha: 1)
         }
     }
-    
+
     var textUIColor: UIColor {
         switch self {
-        case .system: return UIColor.label
-        case .light: return UIColor.black
-        case .dark: return UIColor(red: 0.95, green: 0.95, blue: 0.95, alpha: 1.0)
-        case .sepia: return UIColor(red: 0.2, green: 0.15, blue: 0.1, alpha: 1.0)
+        case .system: .label
+        case .light: .black
+        case .dark: UIColor(red: 0.95, green: 0.95, blue: 0.95, alpha: 1)
+        case .sepia: UIColor(red: 0.2, green: 0.15, blue: 0.1, alpha: 1)
         }
     }
 }
 
-// Privacy: This app does not collect personal data or track users. All user settings are stored locally using UserDefaults.
-// HIG: Uses system colors and dynamic type for accessibility and readability.
+// MARK: - User Settings
+
+/// Reading preferences, saved in UserDefaults.
+@MainActor
+@Observable
+final class UserSettings {
+    static let fontSizeRange: ClosedRange<Double> = 12...40
+    static let lineSpacingRange: ClosedRange<Double> = 0...16
+
+    var fontSize: Double { didSet { defaults.set(fontSize, forKey: "fontSize") } }
+    var fontFamily: FontFamily { didSet { defaults.set(fontFamily.rawValue, forKey: "fontFamily") } }
+    var lineSpacing: Double { didSet { defaults.set(lineSpacing, forKey: "lineSpacing") } }
+    var backgroundTheme: BackgroundTheme { didSet { defaults.set(backgroundTheme.rawValue, forKey: "backgroundTheme") } }
+    var showVerseNumbers: Bool { didSet { defaults.set(showVerseNumbers, forKey: "showVerseNumbers") } }
+    var keepScreenOn: Bool { didSet { defaults.set(keepScreenOn, forKey: "keepScreenOn") } }
+
+    @ObservationIgnored private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        // double(forKey:)/bool(forKey:) also read launch arguments, which arrive as strings.
+        fontSize = defaults.object(forKey: "fontSize") != nil ? defaults.double(forKey: "fontSize") : 18
+        fontFamily = FontFamily(rawValue: defaults.string(forKey: "fontFamily") ?? "") ?? .system
+        lineSpacing = defaults.object(forKey: "lineSpacing") != nil ? defaults.double(forKey: "lineSpacing") : 6
+        backgroundTheme = BackgroundTheme(rawValue: defaults.string(forKey: "backgroundTheme") ?? "") ?? .system
+        showVerseNumbers = defaults.object(forKey: "showVerseNumbers") != nil ? defaults.bool(forKey: "showVerseNumbers") : true
+        keepScreenOn = defaults.object(forKey: "keepScreenOn") != nil ? defaults.bool(forKey: "keepScreenOn") : true
+    }
+
+    func resetToDefaults() {
+        fontSize = 18
+        fontFamily = .system
+        lineSpacing = 6
+        backgroundTheme = .system
+        showVerseNumbers = true
+        keepScreenOn = true
+    }
+
+    func adjustFontSize(by step: Double) {
+        fontSize = min(max(fontSize + step, Self.fontSizeRange.lowerBound), Self.fontSizeRange.upperBound)
+    }
+
+    // MARK: Fonts
+    // `scale` comes from @ScaledMetric in the view, so the reader also follows the system text size.
+
+    func bodyFont(scale: CGFloat = 1) -> Font {
+        font(size: fontSize * scale)
+    }
+
+    func titleFont(scale: CGFloat = 1) -> Font {
+        font(size: (fontSize + 8) * scale).weight(.bold)
+    }
+
+    func font(size: CGFloat) -> Font {
+        fontFamily == .system ? .system(size: size) : .custom(fontFamily.rawValue, fixedSize: size)
+    }
+}

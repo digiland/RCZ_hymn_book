@@ -87,31 +87,24 @@ struct CollectionSharingView: View {
     private func exportCollectionPDF() {
         isGenerating = true
         
-        DispatchQueue.global(qos: .userInitiated).async {
-            if let pdfData = generateCollectionPDF() {
-                let fileName = "\(collectionName.replacingOccurrences(of: " ", with: "_")).pdf"
-                let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
-                
-                do {
-                    try pdfData.write(to: tempURL)
-                    DispatchQueue.main.async {
-                        self.shareItems = [tempURL]
-                        self.showingShareSheet = true
-                        self.isGenerating = false
-                    }
-                } catch {
-                    DispatchQueue.main.async {
-                        self.alertMessage = "Failed to create PDF: \(error.localizedDescription)"
-                        self.showingAlert = true
-                        self.isGenerating = false
-                    }
-                }
-            } else {
-                DispatchQueue.main.async {
-                    self.alertMessage = "Failed to generate PDF"
-                    self.showingAlert = true
-                    self.isGenerating = false
-                }
+        // Rendering reads view state, so it stays on the main actor; the yield lets the spinner appear first.
+        Task { @MainActor in
+            await Task.yield()
+            defer { isGenerating = false }
+            guard let pdfData = generateCollectionPDF() else {
+                alertMessage = "Failed to generate PDF"
+                showingAlert = true
+                return
+            }
+            let fileName = "\(collectionName.replacingOccurrences(of: " ", with: "_")).pdf"
+            let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
+            do {
+                try pdfData.write(to: tempURL)
+                shareItems = [tempURL]
+                showingShareSheet = true
+            } catch {
+                alertMessage = "Failed to create PDF: \(error.localizedDescription)"
+                showingAlert = true
             }
         }
     }
@@ -126,25 +119,17 @@ struct CollectionSharingView: View {
     private func generateAllImages() {
         isGenerating = true
         
-        DispatchQueue.global(qos: .userInitiated).async {
-            var images: [UIImage] = []
-            
-            for hymn in hymns {
-                if let image = createHymnImage(for: hymn) {
-                    images.append(image)
-                }
+        Task { @MainActor in
+            await Task.yield()
+            let images = hymns.compactMap { createHymnImage(for: $0) }
+            if !images.isEmpty {
+                shareItems = images
+                showingShareSheet = true
+            } else {
+                alertMessage = "Failed to generate images"
+                showingAlert = true
             }
-            
-            DispatchQueue.main.async {
-                if !images.isEmpty {
-                    self.shareItems = images
-                    self.showingShareSheet = true
-                } else {
-                    self.alertMessage = "Failed to generate images"
-                    self.showingAlert = true
-                }
-                self.isGenerating = false
-            }
+            isGenerating = false
         }
     }
     
